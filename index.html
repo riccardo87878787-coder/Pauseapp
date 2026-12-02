@@ -29,7 +29,7 @@
     .home-scene { position: absolute; inset: 0; }
     #home.intro {
       --black-hold: 160ms;
-      --opening-time: 950ms;
+      --opening-time: 1400ms;
     }
     #home.intro .home-scene {
       animation: home-open var(--opening-time) cubic-bezier(.3,.05,.2,1)
@@ -37,7 +37,7 @@
     }
     #home.intro #start {
       animation: start-reveal 420ms ease-out
-        calc(var(--black-hold) + var(--opening-time) + 2000ms) both;
+        calc(var(--black-hold) + var(--opening-time) + 1000ms) both;
     }
     @keyframes home-open {
       from { clip-path: circle(0% at 50% 50%); }
