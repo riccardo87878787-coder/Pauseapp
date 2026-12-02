@@ -248,7 +248,7 @@
   <script type="module">
     import { initializeApp } from "https://www.gstatic.com/firebasejs/11.10.0/firebase-app.js";
     import { getAuth, signInAnonymously } from "https://www.gstatic.com/firebasejs/11.10.0/firebase-auth.js";
-    import { getDatabase, ref, onValue, runTransaction } from "https://www.gstatic.com/firebasejs/11.10.0/firebase-database.js";
+    import { getDatabase, ref, onValue, runTransaction, set } from "https://www.gstatic.com/firebasejs/11.10.0/firebase-database.js";
 
     const firebaseConfig = {
       apiKey: "AIzaSyCJ2jp9wvaWFRYU7LHUis5EndO63JCyN38",
@@ -262,6 +262,7 @@
 
     const DURATION = 30 * 60 * 1000;
     const TEST_REMAINING = 5000;
+    const CODE_IN_USE = Symbol("code-in-use");
     const byId = id => document.getElementById(id);
     const video = byId("home-video");
     const roomInput = byId("room");
@@ -412,6 +413,27 @@
       roomInput.readOnly = pending;
     }
 
+    function isPermissionDenied(error) {
+      return String(error?.code ?? "").toLowerCase().replace(/-/g, "_") === "permission_denied";
+    }
+
+    async function joinRoom(key, uid) {
+      // Rules atomically accept only an empty slot or the UID already in that slot.
+      const members = "roomMembers/" + key + "/";
+      try {
+        await set(ref(db, members + "first"), uid);
+        return;
+      } catch (error) {
+        if (!isPermissionDenied(error)) throw error;
+      }
+      try {
+        await set(ref(db, members + "second"), uid);
+      } catch (error) {
+        if (!isPermissionDenied(error)) throw error;
+        throw CODE_IN_USE;
+      }
+    }
+
     byId("pairing").addEventListener("submit", async event => {
       event.preventDefault();
       if (view !== "setup" || connect.disabled) return;
@@ -431,10 +453,12 @@
           auth = getAuth(app);
           db = getDatabase(app);
         }
-        if (!auth.currentUser) await signInAnonymously(auth);
+        await auth.authStateReady();
+        const user = auth.currentUser ?? (await signInAnonymously(auth)).user;
         const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(room));
         const key = Array.from(new Uint8Array(digest), byte => byte.toString(16).padStart(2, "0")).join("");
 
+        await joinRoom(key, user.uid);
         roomRef = ref(db, "rooms/" + key);
         const unsubscribeClock = onValue(ref(db, ".info/serverTimeOffset"), snapshot => {
           const offset = snapshot.val();
@@ -468,8 +492,12 @@
         };
       } catch (error) {
         leaveRoom();
-        setupStatus.textContent = "Couldn’t connect. Check your connection and try again.";
-        console.error(error);
+        if (error === CODE_IN_USE) {
+          setupStatus.textContent = "This code is already in use.";
+        } else {
+          setupStatus.textContent = "Couldn’t connect. Check your connection and try again.";
+          console.error(error);
+        }
         setConnecting(false);
       }
     });
