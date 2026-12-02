@@ -1,4 +1,4 @@
-name: Build Pawse APK
+name: Build Pawse Fullscreen APK
 
 on:
   workflow_dispatch:
@@ -31,7 +31,7 @@ jobs:
       - name: Create the Android project
         shell: bash
         run: |
-          mkdir -p app/src/main/java/com/studioryu/pawsetest app/src/main/res/drawable
+          mkdir -p app/src/main/java/com/studioryu/pawsefullscreen app/src/main/res/drawable
           cat > settings.gradle <<'EOF'
           pluginManagement {
               repositories {
@@ -55,11 +55,11 @@ jobs:
               id 'com.android.application' version '8.9.2'
           }
           android {
-              namespace 'com.studioryu.pawsetest'
+              namespace 'com.studioryu.pawsefullscreen'
               compileSdk 35
 
               defaultConfig {
-                  applicationId 'com.studioryu.pawsetest'
+                  applicationId 'com.studioryu.pawsefullscreen'
                   minSdk 24
                   targetSdk 35
                   versionCode 1
@@ -72,11 +72,12 @@ jobs:
           <manifest xmlns:android="http://schemas.android.com/apk/res/android">
               <uses-permission android:name="android.permission.INTERNET" />
               <application
-                  android:label="Pawse Test"
+                  android:label="Pawse Fullscreen"
                   android:icon="@drawable/pawse_icon"
                   android:theme="@android:style/Theme.Material.NoActionBar"
                   android:usesCleartextTraffic="false">
-                  <activity android:name=".MainActivity" android:exported="true">
+                  <activity android:name=".MainActivity" android:exported="true"
+                      android:windowSoftInputMode="adjustResize">
                       <intent-filter>
                           <action android:name="android.intent.action.MAIN" />
                           <category android:name="android.intent.category.LAUNCHER" />
@@ -86,8 +87,8 @@ jobs:
           </manifest>
           EOF
 
-          cat > app/src/main/java/com/studioryu/pawsetest/MainActivity.java <<'EOF'
-          package com.studioryu.pawsetest;
+          cat > app/src/main/java/com/studioryu/pawsefullscreen/MainActivity.java <<'EOF'
+          package com.studioryu.pawsefullscreen;
 
           import android.app.Activity;
           import android.graphics.Color;
@@ -95,7 +96,10 @@ jobs:
           import android.net.Uri;
           import android.os.Build;
           import android.os.Bundle;
+          import android.view.View;
           import android.view.WindowInsets;
+          import android.view.WindowInsetsController;
+          import android.view.WindowManager;
           import android.webkit.WebResourceRequest;
           import android.webkit.WebSettings;
           import android.webkit.WebView;
@@ -132,16 +136,46 @@ jobs:
                   });
 
                   if (Build.VERSION.SDK_INT >= 30) {
+                      getWindow().setDecorFitsSystemWindows(false);
+                      WindowManager.LayoutParams layout = getWindow().getAttributes();
+                      layout.layoutInDisplayCutoutMode =
+                          WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS;
+                      getWindow().setAttributes(layout);
                       webView.setOnApplyWindowInsetsListener((view, insets) -> {
-                          Insets safe = insets.getInsets(
-                              WindowInsets.Type.systemBars() | WindowInsets.Type.displayCutout());
-                          view.setPadding(safe.left, safe.top, safe.right, safe.bottom);
+                          Insets keyboard = insets.getInsets(WindowInsets.Type.ime());
+                          view.setPadding(0, 0, 0, keyboard.bottom);
                           return insets;
                       });
                   }
 
                   setContentView(webView);
+                  hideSystemBars();
                   webView.loadUrl("https://" + HOST + PAWSE_PATH);
+              }
+
+              @Override
+              public void onWindowFocusChanged(boolean hasFocus) {
+                  super.onWindowFocusChanged(hasFocus);
+                  if (hasFocus) hideSystemBars();
+              }
+
+              private void hideSystemBars() {
+                  if (Build.VERSION.SDK_INT >= 30) {
+                      WindowInsetsController controller = getWindow().getInsetsController();
+                      if (controller != null) {
+                          controller.setSystemBarsBehavior(
+                              WindowInsetsController.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE);
+                          controller.hide(WindowInsets.Type.statusBars() | WindowInsets.Type.navigationBars());
+                      }
+                  } else {
+                      getWindow().getDecorView().setSystemUiVisibility(
+                          View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY
+                          | View.SYSTEM_UI_FLAG_LAYOUT_STABLE
+                          | View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN
+                          | View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION
+                          | View.SYSTEM_UI_FLAG_FULLSCREEN
+                          | View.SYSTEM_UI_FLAG_HIDE_NAVIGATION);
+                  }
               }
 
               @Override
@@ -192,11 +226,11 @@ jobs:
           gradle --no-daemon :app:assembleDebug
           APK=app/build/outputs/apk/debug/app-debug.apk
           "${ANDROID_HOME:-$ANDROID_SDK_ROOT}/build-tools/35.0.0/apksigner" verify "$APK"
-          cp "$APK" Pawse-Test.apk
+          cp "$APK" Pawse-Fullscreen.apk
 
-      - name: Upload Pawse Test
+      - name: Upload Pawse Fullscreen
         uses: actions/upload-artifact@v4
         with:
-          name: Pawse-Test-APK
-          path: Pawse-Test.apk
+          name: Pawse-Fullscreen-APK
+          path: Pawse-Fullscreen.apk
           if-no-files-found: error
