@@ -13,7 +13,7 @@ body{background:#fff5f5;display:grid;place-items:center;padding:16px}
 #setup{position:fixed;inset:0;background:#fff9f9;display:grid;place-items:center;padding:24px}
 .panel{width:min(100%,400px);display:grid;gap:12px;text-align:center}
 input,button.small{font:inherit;padding:14px;border-radius:12px;border:1px solid #c7aab0}
-button.small{background:#a75370;color:white;border:0}#status{font-size:13px;min-height:18px}#hint{font-size:13px}
+button.small{background:#a75370;color:white;border:0}#reset{display:none;position:fixed;bottom:24px;left:50%;transform:translateX(-50%);z-index:2;white-space:nowrap;padding:13px 24px;border:0;border-radius:999px;background:#fff;color:#285b43;font-weight:700;box-shadow:0 4px 20px #0002}#status{font-size:13px;min-height:18px}#hint{font-size:13px}
 </style>
 </head>
 <body>
@@ -21,31 +21,31 @@ button.small{background:#a75370;color:white;border:0}#status{font-size:13px;min-
 <div class="cat" id="cat">🐱</div><div class="main" id="main">잠시만요</div>
 <div id="timer">30:00</div><div class="sub" id="sub">30분 쉬어요 · PAUSA</div>
 </button>
+<button id="reset" type="button">↻ Nuova pausa</button>
 <div id="setup"><div class="panel">
 <h2>우리의 잠깐 🌸</h2><p>Inserite lo stesso codice privato su entrambi i telefoni.</p>
-<input id="room" placeholder="Codice condiviso (almeno 12 caratteri)" autocomplete="off">
+<input id="room" placeholder="Codice condiviso di 6 cifre" inputmode="numeric" maxlength="6" pattern="[0-9]{6}" autocomplete="off">
 <button class="small" id="connect">Collega questo telefono</button>
-<div id="status"></div><div id="hint">Richiede configurazione Firebase nel file HTML.</div>
+<div id="status"></div><div id="hint">Il codice a 6 cifre è comodo ma non è una protezione forte. Non usare PIN personali.</div>
 </div></div>
 <script type="module">
 import {initializeApp} from "https://www.gstatic.com/firebasejs/11.10.0/firebase-app.js";
 import {getAuth,signInAnonymously} from "https://www.gstatic.com/firebasejs/11.10.0/firebase-auth.js";
 import {getDatabase,ref,onValue,runTransaction} from "https://www.gstatic.com/firebasejs/11.10.0/firebase-database.js";
 // INSERIRE I VALORI DEL PROPRIO PROGETTO FIREBASE
-const firebaseConfig = {
-    apiKey: "AIzaSyCJ2jp9wvaWFRYU7LHUis5EndO63JCyN38",
-    authDomain: "pauseapp-734ef.firebaseapp.com",
-    projectId: "pauseapp-734ef",
-    databaseURL: "https://pauseapp-734ef-default-rtdb.firebaseio.com",
-    storageBucket: "pauseapp-734ef.firebasestorage.app",
-    messagingSenderId: "372024278333",
-    appId: "1:372024278333:web:2c38bdf1ff87bc50e1d954",
-    measurementId: "G-V3475CF0C3"
-  };
+const firebaseConfig={
+ apiKey:"AIzaSyCJ2jp9wvaWFRYU7LHUis5EndO63JCyN38",
+ authDomain:"pauseapp-734ef.firebaseapp.com",
+ databaseURL:"https://pauseapp-734ef-default-rtdb.firebaseio.com",
+ projectId:"pauseapp-734ef",
+ storageBucket:"pauseapp-734ef.firebasestorage.app",
+ messagingSenderId:"372024278333",
+ appId:"1:372024278333:web:2c38bdf1ff87bc50e1d954"
+};
 const card=document.querySelector('#card'),timer=document.querySelector('#timer'),
  main=document.querySelector('#main'),sub=document.querySelector('#sub'),
  cat=document.querySelector('#cat'),setup=document.querySelector('#setup'),
- status=document.querySelector('#status'),roomInput=document.querySelector('#room');
+ status=document.querySelector('#status'),roomInput=document.querySelector('#room'),reset=document.querySelector('#reset');
 let state=null,roomRef=null,previousPhase='idle',interval=null;
 const DURATION=30*60*1000;
 function phase(){
@@ -60,13 +60,14 @@ function draw(){
  sub.textContent=p==='done'?'이제 이야기해요 · CI SONO':p==='running'?'30분 쉬어요 · PAUSA':'터치해서 시작 · TOCCA PER INIZIARE';
  cat.textContent=p==='done'?'😺':'🐱';
  card.disabled=p!=='idle';
+ reset.style.display=p==='done'?'block':'none';
  if(previousPhase==='running'&&p==='done'&&navigator.vibrate)navigator.vibrate([250,150,250,150,400]);
  previousPhase=p;
 }
 document.querySelector('#connect').onclick=async()=>{
  const room=roomInput.value.trim();
- if(room.length<12){status.textContent='Usa un codice di almeno 12 caratteri.';return}
- if(firebaseConfig.apiKey.startsWith('INSERISCI')){status.textContent='Prima configura Firebase seguendo il README.';return}
+ if(!/^\d{6}$/.test(room)){status.textContent='Inserisci esattamente 6 cifre.';return}
+
  try{
  status.textContent='Collegamento in corso…';
  const app=initializeApp(firebaseConfig),auth=getAuth(app);
@@ -86,6 +87,17 @@ card.onclick=async()=>{
  try{await runTransaction(roomRef,current=>current?.startAt?undefined:{startAt:Date.now()},{applyLocally:false})}
  catch(e){alert('Connessione assente: '+e.message)}
  draw();
+};
+reset.onclick=async()=>{
+ if(!roomRef||phase()!=='done')return;
+ reset.disabled=true;
+ try{
+  await runTransaction(roomRef,current=>{
+   if(!current?.startAt || Date.now()<current.startAt+DURATION)return;
+   return {startAt:null,resetAt:Date.now()};
+  },{applyLocally:false});
+ }catch(e){alert('Impossibile resettare: '+e.message)}
+ finally{reset.disabled=false;draw()}
 };
 document.addEventListener('visibilitychange',draw);
 </script></body></html>
