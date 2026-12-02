@@ -214,6 +214,15 @@
       background: currentColor;
       transform: rotate(-46deg);
     }
+    @media (orientation: portrait) {
+      .frame {
+        width: 100%;
+        height: 100%;
+        aspect-ratio: auto;
+      }
+      .screen:not(#home)::before, .home-scene::before { content: none; }
+      #music-toggle { top: max(34px, calc(env(safe-area-inset-top) + 9px)); }
+    }
     @media (prefers-reduced-motion: reduce) {
       .art-button:active:not(:disabled) { transform: translate(-50%, -50%); }
       #home.intro.intro-start .home-scene { animation-name: intro-fade; }
