@@ -19,14 +19,35 @@
     }
     .app {
       position: relative;
-      width: min(100vw, calc(100svh * 9 / 16));
+      width: 100%;
+      height: 100dvh;
+      overflow: hidden;
+      background: #000;
+    }
+    .screen, .home-scene, .art { position: absolute; inset: 0; width: 100%; height: 100%; }
+    .screen, .home-scene {
+      display: grid;
+      place-items: center;
+      overflow: hidden;
+      isolation: isolate;
+    }
+    .screen:not(#home)::before, .home-scene::before {
+      content: "";
+      position: absolute;
+      inset: -26px;
+      z-index: -1;
+      background: var(--edge-art) center / cover no-repeat;
+      filter: blur(24px);
+    }
+    #home {
+      --edge-art: linear-gradient(#c89fca, #f8bfcb 48%, #eb9ec2 81%, #e2a8ce);
+    }
+    .frame {
+      position: relative;
+      width: min(100%, calc(100dvh * 9 / 16));
       aspect-ratio: 9 / 16;
       container-type: inline-size;
-      background: #000;
-      overflow: hidden;
     }
-    .screen, .art { position: absolute; inset: 0; width: 100%; height: 100%; }
-    .home-scene { position: absolute; inset: 0; }
     #home.intro {
       --black-hold: 160ms;
       --opening-time: 1400ms;
@@ -35,7 +56,7 @@
       animation: home-open var(--opening-time) cubic-bezier(.3,.05,.2,1)
         var(--black-hold) both;
     }
-    #home.intro #start {
+    #home.intro :is(#start, #change-code) {
       animation: start-reveal 420ms ease-out
         calc(var(--black-hold) + var(--opening-time) + 1000ms) both;
     }
@@ -75,6 +96,8 @@
       outline-offset: 4px;
     }
     #start { --y: 85%; }
+    #change-code { --y: 94%; --w: 43%; }
+    #start[aria-busy="true"] { opacity: 1; }
     #connect { --y: 82%; }
     #connect[aria-busy="true"] { opacity: 1; }
     #finish-home { --y: 89%; --w: 73%; }
@@ -138,24 +161,7 @@
     }
     #ready-status { top: 87.1%; }
     #done-status { top: 94.5%; }
-    #test-status { top: 92.5%; }
-    #test-timer {
-      position: absolute;
-      top: 87%;
-      left: 50%;
-      transform: translate(-50%, -50%);
-      min-height: 44px;
-      padding: 0 13px;
-      border: 2px solid #7f172c;
-      border-radius: 999px;
-      color: #70142a;
-      background: #fff2f1;
-      font: 800 clamp(11px, 3.25cqw, 16px)/1 system-ui, sans-serif;
-      white-space: nowrap;
-      cursor: pointer;
-    }
-    #test-timer:disabled { opacity: .65; cursor: default; }
-    #test-timer:focus-visible { outline: 3px solid #fff; outline-offset: 2px; }
+    #home-status { top: 74.5%; }
     .timer {
       position: absolute;
       top: 60.6%;
@@ -186,7 +192,7 @@
     @media (prefers-reduced-motion: reduce) {
       .art-button:active:not(:disabled) { transform: translate(-50%, -50%); }
       #home.intro .home-scene { animation-name: intro-fade; }
-      #home.intro #start { animation-name: start-fade; }
+      #home.intro :is(#start, #change-code) { animation-name: start-fade; }
     }
   </style>
 </head>
@@ -194,54 +200,68 @@
   <main class="app" aria-label="Pawse">
     <section class="screen intro" id="home" aria-label="Pawse. Take a break. Stay together.">
       <div class="home-scene">
-        <video class="art" id="home-video" autoplay muted loop playsinline disablepictureinpicture
-          preload="auto" src="Image/pawse-cuoricini.mp4" aria-hidden="true"></video>
+        <div class="frame">
+          <video class="art" id="home-video" autoplay muted loop playsinline disablepictureinpicture
+            preload="auto" src="Image/pawse-cuoricini.mp4" aria-hidden="true"></video>
+          <button class="art-button" id="start" type="button" aria-label="Start">
+            <img id="start-idle" src="Image/file_00000000c26c82098203ea49380af90d.png" alt="">
+            <img id="start-pending" src="Image/file_00000000f1388209b7e45ebb0725aca7.png" alt="" hidden>
+          </button>
+          <button class="art-button" id="change-code" type="button" aria-label="Change code" hidden>
+            <img src="Image/file_0000000053888209bbe974be406b4fe4.png" alt="">
+          </button>
+          <p class="status" id="home-status" role="status"></p>
+          <span id="home-progress" class="sr-only" role="status"></span>
+        </div>
       </div>
-      <button class="art-button" id="start" type="button" aria-label="Start">
-        <img src="Image/file_00000000c26c82098203ea49380af90d.png" alt="">
-      </button>
     </section>
 
-    <section class="screen" id="setup" aria-label="Connect with your partner" hidden>
-      <img class="art" src="Image/file_000000007b688211a9e70f65a7c0ef57.png" alt="">
-      <form id="pairing" novalidate>
-        <label class="sr-only" for="room">Shared 6-digit code</label>
-        <input id="room" type="text" inputmode="numeric" maxlength="6" pattern="[0-9]{6}"
-          enterkeyhint="go" autocomplete="off" placeholder="6-digit code" aria-describedby="room-instructions setup-status">
-        <span id="room-instructions" class="sr-only">Choose a 6-digit code and enter it on both phones.</span>
-        <button class="art-button" id="connect" type="submit" aria-label="Connect">
-          <img id="connect-idle" src="Image/file_00000000000c82098c05c6b0d24e7898.png" alt="">
-          <img id="connect-pending" src="Image/file_00000000f1388209b7e45ebb0725aca7.png" alt="" hidden>
+    <section class="screen" id="setup" aria-label="Connect with your partner" style="--edge-art: url('Image/file_000000007b688211a9e70f65a7c0ef57.png')" hidden>
+      <div class="frame">
+        <img class="art" src="Image/file_000000007b688211a9e70f65a7c0ef57.png" alt="">
+        <form id="pairing" novalidate>
+          <label class="sr-only" for="room">Shared 6-digit code</label>
+          <input id="room" type="text" inputmode="numeric" maxlength="6" pattern="[0-9]{6}"
+            enterkeyhint="go" autocomplete="off" placeholder="6-digit code" aria-describedby="room-instructions setup-status">
+          <span id="room-instructions" class="sr-only">Choose a 6-digit code and enter it on both phones.</span>
+          <button class="art-button" id="connect" type="submit" aria-label="Connect">
+            <img id="connect-idle" src="Image/file_00000000000c82098c05c6b0d24e7898.png" alt="">
+            <img id="connect-pending" src="Image/file_00000000f1388209b7e45ebb0725aca7.png" alt="" hidden>
+          </button>
+          <p class="status" id="setup-status" role="status"></p>
+          <span id="setup-progress" class="sr-only" role="status"></span>
+        </form>
+      </div>
+    </section>
+
+    <section class="screen" id="ready" aria-label="Take a 30-minute pause with your partner" style="--edge-art: url('Image/file_000000007d9c8211bcdd0d1247c7665e.png')" hidden>
+      <div class="frame">
+        <img class="art" src="Image/file_000000007d9c8211bcdd0d1247c7665e.png" alt="">
+        <button class="art-button" id="pause" type="button" aria-label="Start a Pause">
+          <img src="Image/file_00000000a22c8211ac4ef2fd34530678.png" alt="">
         </button>
-        <p class="status" id="setup-status" role="status"></p>
-        <span id="setup-progress" class="sr-only" role="status"></span>
-      </form>
-    </section>
-
-    <section class="screen" id="ready" aria-label="Take a 30-minute pause with your partner" hidden>
-      <img class="art" src="Image/file_000000007d9c8211bcdd0d1247c7665e.png" alt="">
-      <button class="art-button" id="pause" type="button" aria-label="Start a Pause">
-        <img src="Image/file_00000000a22c8211ac4ef2fd34530678.png" alt="">
-      </button>
-      <p class="status" id="ready-status" role="status"></p>
-    </section>
-
-    <section class="screen" id="running" aria-label="Pause in progress" hidden>
-      <img class="art" src="Image/file_00000000b6c48211b2fdd0b59b91f61e.png" alt="">
-      <div class="timer">
-        <img src="Image/file_000000001b408211b210d06784a3bd4b.png" alt="">
-        <time id="digits" role="timer" aria-label="Time remaining" datetime="PT30M">30:00</time>
+        <p class="status" id="ready-status" role="status"></p>
       </div>
-      <button id="test-timer" type="button" aria-label="Test: finish the shared pause in 5 seconds">Test · 5 s</button>
-      <p class="status" id="test-status" role="status"></p>
     </section>
 
-    <section class="screen" id="done" aria-label="Time’s up! Your break is over. Now you can talk together." hidden>
-      <img class="art" src="Image/file_0000000076188209b52ba05727a9c78d.png" alt="">
-      <button class="art-button" id="finish-home" type="button" aria-label="Home">
-        <img src="Image/file_000000001c388209b5a9b1b73b9b4324.png" alt="">
-      </button>
-      <p class="status" id="done-status" role="status"></p>
+    <section class="screen" id="running" aria-label="Pause in progress" style="--edge-art: url('Image/file_00000000b6c48211b2fdd0b59b91f61e.png')" hidden>
+      <div class="frame">
+        <img class="art" src="Image/file_00000000b6c48211b2fdd0b59b91f61e.png" alt="">
+        <div class="timer">
+          <img src="Image/file_000000001b408211b210d06784a3bd4b.png" alt="">
+          <time id="digits" role="timer" aria-label="Time remaining" datetime="PT30M">30:00</time>
+        </div>
+      </div>
+    </section>
+
+    <section class="screen" id="done" aria-label="Time’s up! Your break is over. Now you can talk together." style="--edge-art: url('Image/file_0000000076188209b52ba05727a9c78d.png')" hidden>
+      <div class="frame">
+        <img class="art" src="Image/file_0000000076188209b52ba05727a9c78d.png" alt="">
+        <button class="art-button" id="finish-home" type="button" aria-label="Home">
+          <img src="Image/file_000000001c388209b5a9b1b73b9b4324.png" alt="">
+        </button>
+        <p class="status" id="done-status" role="status"></p>
+      </div>
     </section>
   </main>
 
@@ -261,27 +281,33 @@
     };
 
     const DURATION = 30 * 60 * 1000;
-    const TEST_REMAINING = 5000;
+    const ROOM_KEY = "pawse.roomCode";
     const CODE_IN_USE = Symbol("code-in-use");
     const byId = id => document.getElementById(id);
     const video = byId("home-video");
     const roomInput = byId("room");
-    const connect = byId("connect");
-    const connectIdle = byId("connect-idle");
-    const connectPending = byId("connect-pending");
-    const setupProgress = byId("setup-progress");
+    const changeCode = byId("change-code");
+    const connectionControls = {
+      home: {
+        button: byId("start"), idle: byId("start-idle"), pending: byId("start-pending"),
+        progress: byId("home-progress"), status: byId("home-status"), label: "Start"
+      },
+      setup: {
+        button: byId("connect"), idle: byId("connect-idle"), pending: byId("connect-pending"),
+        progress: byId("setup-progress"), status: byId("setup-status"), label: "Connect"
+      }
+    };
     const pause = byId("pause");
     const finishHome = byId("finish-home");
     const digits = byId("digits");
-    const testTimer = byId("test-timer");
-    const testStatus = byId("test-status");
-    const setupStatus = byId("setup-status");
     const readyStatus = byId("ready-status");
     const doneStatus = byId("done-status");
     let view = "home";
     let displayed = byId("home");
     let transitioning = false;
-    let testing = false;
+    let connectingFrom = null;
+    let savedCode = readSavedCode();
+    changeCode.hidden = savedCode === null;
     let db, auth, roomRef, unsubscribeRoom, state, timerInterval;
     let serverOffset = 0;
     let completedPause = null;
@@ -309,7 +335,7 @@
           const next = byId(view);
           if (next !== displayed) {
             displayed.hidden = true;
-            if (displayed.id === "setup") setConnecting(false);
+            if (displayed.id === connectingFrom) setConnecting(displayed.id, false);
             if (displayed.id === "home") {
               video.pause();
               displayed.classList.remove("intro");
@@ -357,7 +383,6 @@
         return;
       }
       const remaining = remainingFrom(startAt);
-      testTimer.disabled = testing || remaining <= TEST_REMAINING;
       updateDigits(remaining);
       if (remaining > 0) {
         completedPause = null;
@@ -393,24 +418,61 @@
       timerInterval = null;
     }
 
-    byId("start").addEventListener("click", () => {
-      setupStatus.textContent = "";
+    function isRoomCode(value) {
+      return typeof value === "string" && /^[0-9]{6}$/.test(value);
+    }
+
+    function readSavedCode() {
+      try {
+        const value = localStorage.getItem(ROOM_KEY);
+        return isRoomCode(value) ? value : null;
+      } catch {
+        return null;
+      }
+    }
+
+    function saveCode(room) {
+      savedCode = room;
+      changeCode.hidden = false;
+      try {
+        localStorage.setItem(ROOM_KEY, room);
+      } catch {
+        // The current tab can still remember the code if browser storage is unavailable.
+      }
+    }
+
+    function openSetup() {
+      connectionControls.setup.status.textContent = "";
+      roomInput.value = "";
       show("setup");
+    }
+
+    connectionControls.home.button.addEventListener("click", () => {
+      if (connectingFrom || view !== "home") return;
+      if (savedCode !== null) void connectToRoom(savedCode, "home");
+      else openSetup();
+    });
+
+    changeCode.addEventListener("click", () => {
+      if (!connectingFrom && view === "home" && savedCode !== null) openSetup();
     });
 
     roomInput.addEventListener("input", () => {
       roomInput.value = roomInput.value.replace(/[^0-9]/g, "");
-      setupStatus.textContent = "";
+      connectionControls.setup.status.textContent = "";
     });
 
-    function setConnecting(pending) {
-      connect.disabled = pending;
-      connect.setAttribute("aria-busy", String(pending));
-      connect.setAttribute("aria-label", pending ? "Connecting…" : "Connect");
-      connectIdle.hidden = pending;
-      connectPending.hidden = !pending;
-      setupProgress.textContent = pending ? "Connecting…" : "";
-      roomInput.readOnly = pending;
+    function setConnecting(origin, pending) {
+      connectingFrom = pending ? origin : null;
+      const controls = connectionControls[origin];
+      controls.button.disabled = pending;
+      controls.button.setAttribute("aria-busy", String(pending));
+      controls.button.setAttribute("aria-label", pending ? "Connecting…" : controls.label);
+      controls.idle.hidden = pending;
+      controls.pending.hidden = !pending;
+      controls.progress.textContent = pending ? "Connecting…" : "";
+      if (origin === "setup") roomInput.readOnly = pending;
+      else changeCode.disabled = pending;
     }
 
     function isPermissionDenied(error) {
@@ -436,17 +498,22 @@
 
     byId("pairing").addEventListener("submit", async event => {
       event.preventDefault();
-      if (view !== "setup" || connect.disabled) return;
+      if (view !== "setup" || connectingFrom) return;
       const room = roomInput.value.trim();
-      if (!/^[0-9]{6}$/.test(room)) {
-        setupStatus.textContent = "Enter exactly 6 digits.";
+      if (!isRoomCode(room)) {
+        connectionControls.setup.status.textContent = "Enter exactly 6 digits.";
         roomInput.focus();
         return;
       }
-
-      setConnecting(true);
       roomInput.blur();
-      setupStatus.textContent = "";
+      await connectToRoom(room, "setup");
+    });
+
+    async function connectToRoom(room, origin) {
+      const status = connectionControls[origin].status;
+      const connectionError = "Couldn’t connect. Check your connection and try again.";
+      setConnecting(origin, true);
+      status.textContent = "";
       try {
         if (!db) {
           const app = initializeApp(firebaseConfig);
@@ -466,20 +533,19 @@
           draw();
         });
         const unsubscribeState = onValue(roomRef, snapshot => {
-          if (view === "setup") {
-            setupStatus.textContent = "";
+          if (view === origin) {
+            saveCode(room);
             readyStatus.textContent = "";
             doneStatus.textContent = "";
-            testStatus.textContent = "";
             show("ready");
             timerInterval = setInterval(draw, 250);
           }
           receiveRoom(snapshot.val());
         }, error => {
-          if (view === "setup") {
+          if (view === origin) {
             leaveRoom();
-            setConnecting(false);
-            setupStatus.textContent = "Couldn’t connect. Check your connection and try again.";
+            setConnecting(origin, false);
+            status.textContent = connectionError;
           } else {
             readyStatus.textContent = "Connection to the room was lost.";
             doneStatus.textContent = "Connection to the room was lost.";
@@ -493,14 +559,14 @@
       } catch (error) {
         leaveRoom();
         if (error === CODE_IN_USE) {
-          setupStatus.textContent = "This code is already in use.";
+          status.textContent = origin === "home" ? "This code is already in use. Choose Change code." : "This code is already in use.";
         } else {
-          setupStatus.textContent = "Couldn’t connect. Check your connection and try again.";
+          status.textContent = connectionError;
           console.error(error);
         }
-        setConnecting(false);
+        setConnecting(origin, false);
       }
-    });
+    }
 
     pause.addEventListener("click", async () => {
       if (view !== "ready" || !roomRef || pause.disabled) return;
@@ -517,31 +583,6 @@
         console.error(error);
       } finally {
         pause.disabled = false;
-      }
-    });
-
-    testTimer.addEventListener("click", async () => {
-      const activeStartAt = startOf(state);
-      if (view !== "running" || !roomRef || activeStartAt === null ||
-          testing || remainingFrom(activeStartAt) <= TEST_REMAINING) return;
-      const activeRoom = roomRef;
-      testing = true;
-      testTimer.disabled = true;
-      testStatus.textContent = "";
-      try {
-        const result = await runTransaction(activeRoom, current => {
-          if (startOf(current) !== activeStartAt) return;
-          const now = serverNow();
-          if (activeStartAt + DURATION - now <= TEST_REMAINING) return;
-          return { ...current, startAt: Math.round(now + TEST_REMAINING - DURATION) };
-        }, { applyLocally: false });
-        if (roomRef === activeRoom && result.committed) receiveRoom(result.snapshot.val());
-      } catch (error) {
-        if (roomRef === activeRoom) testStatus.textContent = "Couldn’t shorten the pause. Try again.";
-        console.error(error);
-      } finally {
-        testing = false;
-        draw();
       }
     });
 
