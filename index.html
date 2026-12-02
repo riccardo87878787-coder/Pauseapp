@@ -29,25 +29,23 @@
     .home-scene { position: absolute; inset: 0; }
     #home.intro {
       --black-hold: 160ms;
-      --opening-time: 880ms;
+      --opening-time: 950ms;
     }
     #home.intro .home-scene {
-      animation: home-open var(--opening-time) cubic-bezier(.18,.8,.2,1)
+      animation: home-open var(--opening-time) cubic-bezier(.3,.05,.2,1)
         var(--black-hold) both;
     }
     #home.intro #start {
-      animation: start-reveal 540ms cubic-bezier(.2,.8,.3,1)
+      animation: start-reveal 420ms ease-out
         calc(var(--black-hold) + var(--opening-time) + 3000ms) both;
     }
     @keyframes home-open {
-      from { opacity: 0; transform: scale(.035); }
-      22% { opacity: 1; }
-      to { opacity: 1; transform: scale(1); }
+      from { clip-path: circle(0% at 50% 50%); }
+      to { clip-path: circle(71% at 50% 50%); }
     }
     @keyframes start-reveal {
-      from { visibility: hidden; opacity: 0; transform: translate(-50%, -10%) scale(.78); }
-      67% { visibility: visible; opacity: 1; transform: translate(-50%, -54%) scale(1.055); }
-      to { visibility: visible; opacity: 1; transform: translate(-50%, -50%) scale(1); }
+      from { visibility: hidden; opacity: 0; transform: translate(-50%, -32%); }
+      to { visibility: visible; opacity: 1; transform: translate(-50%, -50%); }
     }
     @keyframes intro-fade { from { opacity: 0; } to { opacity: 1; } }
     @keyframes start-fade {
@@ -78,13 +76,26 @@
     }
     #start { --y: 85%; }
     #connect { --y: 82%; }
+    #connect[aria-busy="true"] { opacity: 1; }
     #finish-home { --y: 89%; --w: 73%; }
     #pause {
-      --y: 80.5%;
-      --w: 75%;
-      height: 12%;
+      --y: 79.9%;
+      --w: 82%;
+      height: 13.6%;
     }
-    #pause:active:not(:disabled) { background: #53122723; }
+    #pause img {
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      width: 117%;
+      max-width: none;
+      transform: translate(-50%, -50%);
+    }
+    #pause:active:not(:disabled) {
+      transform: translate(-50%, -50%);
+      filter: brightness(.95);
+    }
+    #pause:disabled { opacity: 1; filter: brightness(.94); }
     #room {
       position: absolute;
       top: 59.7%;
@@ -117,7 +128,14 @@
       text-align: center;
     }
     .status:empty { display: none; }
-    #setup-status { top: 68.3%; }
+    #setup-status {
+      top: 67.9%;
+      left: 17%;
+      width: 66%;
+      padding: 0;
+      background: transparent;
+      color: #871c39;
+    }
     #ready-status { top: 87.1%; }
     #done-status { top: 94.5%; }
     #test-status { top: 92.5%; }
@@ -192,15 +210,19 @@
           enterkeyhint="go" autocomplete="off" placeholder="6-digit code" aria-describedby="room-instructions setup-status">
         <span id="room-instructions" class="sr-only">Choose a 6-digit code and enter it on both phones.</span>
         <button class="art-button" id="connect" type="submit" aria-label="Connect">
-          <img src="Image/file_00000000000c82098c05c6b0d24e7898.png" alt="">
+          <img id="connect-idle" src="Image/file_00000000000c82098c05c6b0d24e7898.png" alt="">
+          <img id="connect-pending" src="Image/file_00000000f1388209b7e45ebb0725aca7.png" alt="" hidden>
         </button>
         <p class="status" id="setup-status" role="status"></p>
+        <span id="setup-progress" class="sr-only" role="status"></span>
       </form>
     </section>
 
     <section class="screen" id="ready" aria-label="Take a 30-minute pause with your partner" hidden>
       <img class="art" src="Image/file_000000007d9c8211bcdd0d1247c7665e.png" alt="">
-      <button class="art-button" id="pause" type="button" aria-label="Start a Pause"></button>
+      <button class="art-button" id="pause" type="button" aria-label="Start a Pause">
+        <img src="Image/file_00000000a22c8211ac4ef2fd34530678.png" alt="">
+      </button>
       <p class="status" id="ready-status" role="status"></p>
     </section>
 
@@ -244,6 +266,9 @@
     const video = byId("home-video");
     const roomInput = byId("room");
     const connect = byId("connect");
+    const connectIdle = byId("connect-idle");
+    const connectPending = byId("connect-pending");
+    const setupProgress = byId("setup-progress");
     const pause = byId("pause");
     const finishHome = byId("finish-home");
     const digits = byId("digits");
@@ -378,6 +403,16 @@
       setupStatus.textContent = "";
     });
 
+    function setConnecting(pending) {
+      connect.disabled = pending;
+      connect.setAttribute("aria-busy", String(pending));
+      connect.setAttribute("aria-label", pending ? "Connecting…" : "Connect");
+      connectIdle.hidden = pending;
+      connectPending.hidden = !pending;
+      setupProgress.textContent = pending ? "Connecting…" : "";
+      roomInput.readOnly = pending;
+    }
+
     byId("pairing").addEventListener("submit", async event => {
       event.preventDefault();
       if (view !== "setup" || connect.disabled) return;
@@ -388,10 +423,9 @@
         return;
       }
 
-      connect.disabled = true;
-      roomInput.readOnly = true;
+      setConnecting(true);
       roomInput.blur();
-      setupStatus.textContent = "Connecting…";
+      setupStatus.textContent = "";
       try {
         if (!db) {
           const app = initializeApp(firebaseConfig);
@@ -410,8 +444,7 @@
         });
         const unsubscribeState = onValue(roomRef, snapshot => {
           if (view === "setup") {
-            connect.disabled = false;
-            roomInput.readOnly = false;
+            setConnecting(false);
             setupStatus.textContent = "";
             readyStatus.textContent = "";
             doneStatus.textContent = "";
@@ -423,8 +456,7 @@
         }, error => {
           if (view === "setup") {
             leaveRoom();
-            connect.disabled = false;
-            roomInput.readOnly = false;
+            setConnecting(false);
             setupStatus.textContent = "Couldn’t connect. Check your connection and try again.";
           } else {
             readyStatus.textContent = "Connection to the room was lost.";
@@ -440,8 +472,7 @@
         leaveRoom();
         setupStatus.textContent = "Couldn’t connect. Check your connection and try again.";
         console.error(error);
-        connect.disabled = false;
-        roomInput.readOnly = false;
+        setConnecting(false);
       }
     });
 
