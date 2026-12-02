@@ -1,0 +1,197 @@
+name: Build Pawse APK
+
+on:
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.11.1'
+          cache-disabled: true
+
+      - name: Create the Android project
+        shell: bash
+        run: |
+          mkdir -p app/src/main/java/com/studioryu/pawsetest app/src/main/res/drawable
+          cat > settings.gradle <<'EOF'
+          pluginManagement {
+              repositories {
+                  google()
+                  mavenCentral()
+                  gradlePluginPortal()
+              }
+          }
+          dependencyResolutionManagement {
+              repositories {
+                  google()
+                  mavenCentral()
+              }
+          }
+          rootProject.name = 'Pawse'
+          include ':app'
+          EOF
+
+          cat > app/build.gradle <<'EOF'
+          plugins {
+              id 'com.android.application' version '8.9.2'
+          }
+          android {
+              namespace 'com.studioryu.pawsetest'
+              compileSdk 35
+
+              defaultConfig {
+                  applicationId 'com.studioryu.pawsetest'
+                  minSdk 24
+                  targetSdk 35
+                  versionCode 1
+                  versionName '1.0-test'
+              }
+          }
+          EOF
+
+          cat > app/src/main/AndroidManifest.xml <<'EOF'
+          <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+              <uses-permission android:name="android.permission.INTERNET" />
+              <application
+                  android:label="Pawse Test"
+                  android:icon="@drawable/pawse_icon"
+                  android:theme="@android:style/Theme.Material.NoActionBar"
+                  android:usesCleartextTraffic="false">
+                  <activity android:name=".MainActivity" android:exported="true">
+                      <intent-filter>
+                          <action android:name="android.intent.action.MAIN" />
+                          <category android:name="android.intent.category.LAUNCHER" />
+                      </intent-filter>
+                  </activity>
+              </application>
+          </manifest>
+          EOF
+
+          cat > app/src/main/java/com/studioryu/pawsetest/MainActivity.java <<'EOF'
+          package com.studioryu.pawsetest;
+
+          import android.app.Activity;
+          import android.graphics.Color;
+          import android.graphics.Insets;
+          import android.net.Uri;
+          import android.os.Build;
+          import android.os.Bundle;
+          import android.view.WindowInsets;
+          import android.webkit.WebResourceRequest;
+          import android.webkit.WebSettings;
+          import android.webkit.WebView;
+          import android.webkit.WebViewClient;
+
+          public final class MainActivity extends Activity {
+              private static final String HOST = "riccardo87878787-coder.github.io";
+              private static final String PAWSE_PATH = "/Pauseapp/";
+              private WebView webView;
+
+              @Override
+              protected void onCreate(Bundle savedInstanceState) {
+                  super.onCreate(savedInstanceState);
+                  webView = new WebView(this);
+                  webView.setBackgroundColor(Color.BLACK);
+
+                  WebSettings settings = webView.getSettings();
+                  settings.setJavaScriptEnabled(true);
+                  settings.setDomStorageEnabled(true);
+                  settings.setMediaPlaybackRequiresUserGesture(false);
+                  settings.setAllowFileAccess(false);
+                  settings.setAllowContentAccess(false);
+
+                  webView.setWebViewClient(new WebViewClient() {
+                      @Override
+                      public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
+                          if (!request.isForMainFrame()) return false;
+                          Uri url = request.getUrl();
+                          String path = url.getPath();
+                          return !"https".equals(url.getScheme()) || !HOST.equals(url.getHost())
+                              || (url.getPort() != -1 && url.getPort() != 443)
+                              || path == null || !path.startsWith(PAWSE_PATH);
+                      }
+                  });
+
+                  if (Build.VERSION.SDK_INT >= 30) {
+                      webView.setOnApplyWindowInsetsListener((view, insets) -> {
+                          Insets safe = insets.getInsets(
+                              WindowInsets.Type.systemBars() | WindowInsets.Type.displayCutout());
+                          view.setPadding(safe.left, safe.top, safe.right, safe.bottom);
+                          return insets;
+                      });
+                  }
+
+                  setContentView(webView);
+                  webView.loadUrl("https://" + HOST + PAWSE_PATH);
+              }
+
+              @Override
+              protected void onDestroy() {
+                  if (webView != null) {
+                      setContentView(new android.widget.FrameLayout(this));
+                      webView.destroy();
+                      webView = null;
+                  }
+                  super.onDestroy();
+              }
+          }
+          EOF
+
+          base64 --decode > app/src/main/res/drawable/pawse_icon.png <<'EOF'
+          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
+          EOF
+
+      - name: Compile and check the APK
+        shell: bash
+        run: |
+          sdkmanager --install "platforms;android-35" "build-tools;35.0.0"
+          gradle --no-daemon :app:assembleDebug
+          APK=app/build/outputs/apk/debug/app-debug.apk
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify "$APK"
+          cp "$APK" Pawse-Test.apk
+
+      - name: Upload Pawse Test
+        uses: actions/upload-artifact@v4
+        with:
+          name: Pawse-Test-APK
+          path: Pawse-Test.apk
+          if-no-files-found: error
