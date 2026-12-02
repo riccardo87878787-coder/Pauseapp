@@ -32,13 +32,15 @@ import {initializeApp} from "https://www.gstatic.com/firebasejs/11.10.0/firebase
 import {getAuth,signInAnonymously} from "https://www.gstatic.com/firebasejs/11.10.0/firebase-auth.js";
 import {getDatabase,ref,onValue,runTransaction} from "https://www.gstatic.com/firebasejs/11.10.0/firebase-database.js";
 // INSERIRE I VALORI DEL PROPRIO PROGETTO FIREBASE
-const firebaseConfig={
- apiKey:"INSERISCI_API_KEY",
- authDomain:"INSERISCI_PROJECT_ID.firebaseapp.com",
- databaseURL:"https://INSERISCI_DATABASE_URL",
- projectId:"INSERISCI_PROJECT_ID",
- appId:"INSERISCI_APP_ID"
-};
+const firebaseConfig = {
+    apiKey: "AIzaSyCJ2jp9wvaWFRYU7LHUis5EndO63JCyN38",
+    authDomain: "pauseapp-734ef.firebaseapp.com",
+    projectId: "pauseapp-734ef",
+    storageBucket: "pauseapp-734ef.firebasestorage.app",
+    messagingSenderId: "372024278333",
+    appId: "1:372024278333:web:2c38bdf1ff87bc50e1d954",
+    measurementId: "G-V3475CF0C3"
+  };
 const card=document.querySelector('#card'),timer=document.querySelector('#timer'),
  main=document.querySelector('#main'),sub=document.querySelector('#sub'),
  cat=document.querySelector('#cat'),setup=document.querySelector('#setup'),
